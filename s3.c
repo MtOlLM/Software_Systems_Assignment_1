@@ -27,20 +27,34 @@ void read_command_line(char line[], char *lwd)
 
 void parse_command(char line[], char *args[], int *argsc)
 {
-    ///Implements simple tokenization (space delimited)
-    ///Note: strtok puts '\0' (null) characters within the existing storage, 
-    ///to split it into logical cstrings.
-    ///There is no dynamic allocation.
-
-    ///See the man page of strtok(...)
-    char *token = strtok(line, " \t\n");//any of three: space, tab and newline
+    //Text inside single or double quotes stays as one argument and the quotes are removed
+    char *src = line; //character to read
+    char *dst = line; //position to write
     *argsc = 0;
-    while (token != NULL && *argsc < MAX_ARGS - 1)
+
+    while (*src != '\0' && *argsc < MAX_ARGS - 1)
     {
-        args[(*argsc)++] = token;
-        token = strtok(NULL, " \t\n");
+        while (*src == ' ' || *src == '\t' || *src == '\n') src++;
+        if (*src == '\0') break;
+
+        args[(*argsc)] = dst;
+        (*argsc)++;
+        char quote = '\0'; //the quote character we are inside, or '\0'
+        while (*src != '\0' && (quote != '\0' || (*src != ' ' && *src != '\t' && *src != '\n')))
+        {
+            if (quote != '\0' && *src == quote) quote = '\0';//close the quote
+            else if (quote == '\0' && (*src == '"' || *src == '\'')) quote = *src; //start the quote
+            else{
+                *dst = *src;//normal character
+                dst++;
+            }
+            src++;
+        }
+        if (quote != '\0') printf("s3: missing closing quote\n");
+        if (*src != '\0') src++; //step over the separator that ended the token
+        *dst = '\0';
+        dst++;
     }
-    
     args[*argsc] = NULL; ///args must be null terminated
 }
 
@@ -274,27 +288,22 @@ void single_command_handler(char *args[], int argsc, char *lwd, char *pwd){
     }
 }
 
-bool is_subshell(char line[]){
-    int l_cnt = 0, r_cnt = 0;
+bool parens_balanced(char line[]){
+    int depth = 0;
+    for(int i = 0; line[i] != '\0'; i++){
+        if(line[i] == '(') depth++;
+        else if(line[i] == ')' && --depth < 0) return false;
+    }
+    return depth == 0;
+}
 
-    int len = strlen(line);
-    for(int i = 0; i < len; i++){
-        if(r_cnt > l_cnt){
-            printf("subshell error\n");
-            exit(1);
-        }
-        if(line[i] == '('){
-            l_cnt++;
-        }
-        else if(line[i] == ')'){
-            r_cnt++;
-        }
+bool is_subshell(char line[]){
+    char *c = line;
+    while(*c != '\0'){
+        if(*c == '(') return true;
+        c++;
     }
-    if(l_cnt != r_cnt){
-        printf("subshell error\n");
-        exit(1);
-    }
-    return l_cnt != 0;
+    return false;
 }
 
 void index_finder(char line[], int *l_idx, int *r_idx){
@@ -339,6 +348,10 @@ void str_div(char line[], char front[], char middle[], char back[], int l_idx, i
 }
 
 void subshell_handler(char line[], char *lwd, char *pwd){
+    if(!parens_balanced(line)){
+        printf("s3: unmatched parenthesis\n");
+        return;
+    }
     int l_idx, r_idx;
     index_finder(line, &l_idx, &r_idx);
     char front[MAX_PROMPT_LEN], middle[MAX_PROMPT_LEN], back[MAX_PROMPT_LEN];

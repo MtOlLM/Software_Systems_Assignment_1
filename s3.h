@@ -65,6 +65,7 @@ void pipe_redirection(int in_fd, int out_fd, int unused_fd);
 void single_stage_command(char *args[], int argsc, char *lwd, char *pwd,int in_fd, int out_fd, int unused_fd, int *childcnt);
 void single_command_handler(char *args[], int argsc, char *lwd, char *pwd);
 
+bool parens_balanced(char line[]);
 bool is_subshell(char line[]);
 void index_finder(char line[], int *l_idx, int *r_idx);
 void str_div(char line[], char front[], char middle[], char back[], int l_idx, int r_idx);
