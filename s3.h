@@ -12,6 +12,8 @@
 #include <sys/wait.h>
 
 #include <stdbool.h>
+//standard glob() function
+#include <glob.h>
 
 ///Constants for array sizes, defined for clarity and code readability
 #define MAX_LINE 1024
@@ -42,6 +44,8 @@ static inline void reap()
 void read_command_line(char line[], char *lwd);
 void construct_shell_prompt(char shell_prompt[], char *lwd);
 void parse_command(char line[], char *args[], int *argsc);
+//globbing
+void expand_glob(char *args[], int *argsc);
 
 ///Child functions (add more as appropriate)
 void child(char *args[], int argsc);

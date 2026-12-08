@@ -40,11 +40,13 @@ void parse_command(char line[], char *args[], int *argsc)
         args[(*argsc)] = dst;
         (*argsc)++;
         char quote = '\0'; //the quote character we are inside, or '\0'
+        bool has_glob = false; //an unquoted * ? or [
         while (*src != '\0' && (quote != '\0' || (*src != ' ' && *src != '\t' && *src != '\n')))
         {
             if (quote != '\0' && *src == quote) quote = '\0';//close the quote
             else if (quote == '\0' && (*src == '"' || *src == '\'')) quote = *src; //start the quote
             else{
+                if (quote == '\0' && (*src == '*' || *src == '?' || *src == '[')) has_glob = true; //quoted characters never glob
                 *dst = *src;//normal character
                 dst++;
             }
@@ -53,8 +55,28 @@ void parse_command(char line[], char *args[], int *argsc)
         if (*src != '\0') src++; //step over the separator that ended the token
         *dst = '\0';
         dst++;
+        if (has_glob) expand_glob(args, argsc); //replace the pattern with the matching names
     }
     args[*argsc] = NULL; ///args must be null terminated
+}
+
+//replaces the last argument, a pattern like *.txt, with the file names it matches
+//GLOB_NOCHECK keeps the pattern as it is when nothing matches
+void expand_glob(char *args[], int *argsc)
+{
+    glob_t g;
+    if (glob(args[*argsc - 1], GLOB_NOCHECK, NULL, &g) != 0) return; //return 0 for successful completion
+
+    (*argsc)--; //the pattern is replaced by the matches
+    for (size_t i = 0; i < g.gl_pathc; i++)
+    {
+        if (*argsc >= MAX_ARGS - 1)
+        {
+            printf("s3: too many arguments, some matches left out\n");
+            break;
+        }
+        args[(*argsc)++] = g.gl_pathv[i];
+    }
 }
 
 ///Launch related functions
