@@ -205,7 +205,10 @@ void run_cd(char *args[],int argsc,char *lwd,char *pwd){
     char cd[MAX_PROMPT_LEN];
     char *arg1 = args[ARG_1];
 
-    if(arg1 == NULL) strcpy(cd, "/");
+    if(arg1 == NULL){
+        char *home = getenv("HOME");
+        strcpy(cd, home == NULL ? "/": home);
+    }
     else if(strcmp(arg1,"-") == 0) strcpy(cd, pwd);
     else strcpy(cd, arg1);
 
@@ -274,7 +277,7 @@ void single_command_handler(char *args[], int argsc, char *lwd, char *pwd){
     int pre_read = -1;
     int childcnt = 0;
     for (int i = 0; i <= argsc; i++){
-        bool is_last = i == argsc;
+        bool is_last = (i == argsc);
         bool is_pipe = !is_last && (strcmp("|", args[i]) == 0);
         if(!is_last && !is_pipe){
             cmd[cmdc++] = args[i];
@@ -434,7 +437,7 @@ void pipeline_handler(char line[], char *lwd, char *pwd){
     int childcnt = 0;
     for(int i = 0; i < stagec; i++){
         bool is_last;
-        is_last = (i = stagec - 1);
+        is_last = (i == stagec - 1);
         int fd[2] = {-1, -1};
         if(!is_last){
             if(pipe(fd) < 0){
