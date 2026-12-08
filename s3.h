@@ -65,11 +65,11 @@ void pipe_redirection(int in_fd, int out_fd, int unused_fd);
 void single_stage_command(char *args[], int argsc, char *lwd, char *pwd,int in_fd, int out_fd, int unused_fd, int *childcnt);
 void single_command_handler(char *args[], int argsc, char *lwd, char *pwd);
 
-bool parens_balanced(char line[]);
+bool syntax_ok(char line[]);
 bool is_subshell(char line[]);
-void index_finder(char line[], int *l_idx, int *r_idx);
-void str_div(char line[], char front[], char middle[], char back[], int l_idx, int r_idx);
-void subshell_handler(char line[], char *lwd, char *pwd);
-void non_subshell_handler(char line[], char *lwd, char *pwd);
+char *find_top_level(char *s, char sep);
+char *skip_spaces(char *s);
+void subshell_stage(char *stage, char *lwd, char *pwd, int in_fd, int out_fd, int unused_fd, int *childcnt);
+void pipeline_handler(char line[], char *lwd, char *pwd);
 void shell_handler(char line[], char *lwd, char *pwd);
 #endif

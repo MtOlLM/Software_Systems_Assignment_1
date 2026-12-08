@@ -50,7 +50,6 @@ void parse_command(char line[], char *args[], int *argsc)
             }
             src++;
         }
-        if (quote != '\0') printf("s3: missing closing quote\n");
         if (*src != '\0') src++; //step over the separator that ended the token
         *dst = '\0';
         dst++;
@@ -288,115 +287,177 @@ void single_command_handler(char *args[], int argsc, char *lwd, char *pwd){
     }
 }
 
-bool parens_balanced(char line[]){
+//check that every quote is closed and every bracket outside quotes is matched
+bool syntax_ok(char line[]){
+    char quote = '\0';     //the quote character we are inside
     int depth = 0;
-    for(int i = 0; line[i] != '\0'; i++){
-        if(line[i] == '(') depth++;
-        else if(line[i] == ')' && --depth < 0) return false;
+    for(char *c = line; *c != '\0'; c++){
+        if(quote != '\0'){
+            if(*c == quote) quote = '\0'; //closing quote
+        }
+        else if(*c == '"' || *c == '\'') quote = *c; //opening quote
+        else if(*c == '(') depth++;
+        else if(*c == ')' && --depth < 0){
+            printf("s3: unmatched parenthesis\n");
+            return false;
+        }
     }
-    return depth == 0;
+    if(quote != '\0'){
+        printf("s3: missing closing quote\n");
+        return false;
+    }
+    if(depth != 0){
+        printf("s3: unmatched parenthesis\n");
+        return false;
+    }
+    return true;
 }
 
 bool is_subshell(char line[]){
-    char *c = line;
-    while(*c != '\0'){
-        if(*c == '(') return true;
-        c++;
-    }
-    return false;
+    //a '(' that is not inside quotes
+    return find_top_level(line, '(') != NULL;
 }
 
-void index_finder(char line[], int *l_idx, int *r_idx){
-    int l_cnt = 0, r_cnt = 0;
-
-    int len = strlen(line);
-    for(int i = 0; i < len; i++){
-        if(line[i] == '('){
-            l_cnt++;
-            if(l_cnt == 1){
-                *l_idx = i;
-            }
+//returns the first separation character that is outside brackets and quotes, or NULL
+char *find_top_level(char *s, char separation){
+    int depth = 0;
+    char quote = '\0';
+    for(char *c = s; *c != '\0'; c++){
+        if(quote != '\0'){
+            if(*c == quote) quote = '\0'; //end of quoted text
         }
-        else if(line[i] == ')'){
-            r_cnt++;
-            if(l_cnt == r_cnt){
-                *r_idx = i;
-                return;
-            }
-        }
+        else if(*c == '"' || *c == '\'') quote = *c; //start of quoted text
+        else if(*c == separation && depth == 0) return c;
+        else if(*c == '(') depth++;
+        else if(*c == ')') depth--;
     }
+    return NULL;
 }
 
-void str_div(char line[], char front[], char middle[], char back[], int l_idx, int r_idx){
-    int len = strlen(line);
-    int f = 0, m = 0, b = 0;
-    for(int i = 0; i < len; i++){
-        if(i < (l_idx-2)){ //so the ';' wont be included int the front string
-            front[f++] = line[i];
-        }
-        else if(i < r_idx && i > l_idx){
-            middle[m++] = line[i];
-        }
-        else if(i > (r_idx+2)){
-            back[b++] = line[i];
-        }
-    }
-    front[f] = '\0';
-    middle[m] = '\0';
-    strcat(middle, " ; exit"); // so the subshell can exit automatically
-    back[b] = '\0';
+//Skips leading spaces and tabs
+char *skip_spaces(char *s){
+    while(*s == ' ' || *s == '\t') s++;
+    return s;
 }
 
-void subshell_handler(char line[], char *lwd, char *pwd){
-    if(!parens_balanced(line)){
-        printf("s3: unmatched parenthesis\n");
-        return;
-    }
-    int l_idx, r_idx;
-    index_finder(line, &l_idx, &r_idx);
-    char front[MAX_PROMPT_LEN], middle[MAX_PROMPT_LEN], back[MAX_PROMPT_LEN];
-    str_div(line, front, middle, back, l_idx, r_idx);
+void subshell_stage(char *stage, char *lwd, char *pwd, int in_fd, int out_fd, int unused_fd, int *childcnt){
+    char *inner = stage + 1; // skip the '('
+    char *end = find_top_level(inner, ')'); //the matching ')', brackets are already balanced
+    *end = '\0';
 
-    shell_handler(front, lwd, pwd);
+    char *args[MAX_ARGS];
+    int argsc;
+    // get the subshell redirection
+    parse_command(end + 1, args, &argsc);
 
     int rc = fork();
     if(rc < 0){
         printf("fork failed\n");
         exit(1);
     }
-    else if (rc == 0){
-        shell_handler(middle, lwd, pwd);
+    else if(rc == 0){
+        //child branch: connect the pipe ends, then any redirections after the ')'
+        pipe_redirection(in_fd, out_fd, unused_fd);
+        for(int i = 0; i < argsc; i++){
+            if(strcmp(">", args[i]) == 0 || strcmp(">>", args[i]) == 0){
+                output_redirection(args, argsc, i+1, strcmp(">", args[i]) == 0);
+                i++;
+            }
+            else if(strcmp("<", args[i]) == 0){
+                input_redirection(args, argsc, i+1);
+                i++;
+            }
+            else{
+                printf("s3: unexpected %s after subshell\n", args[i]);
+                exit(1);
+            }
+        }
+        shell_handler(inner, lwd, pwd);
+        //child branch stops here
+        exit(0);
     }
     else{
-        reap();
+        //Parent branch
+        (*childcnt)++;
     }
-
-    shell_handler(back, lwd, pwd);
+    if (in_fd != -1)  close(in_fd);
+    if (out_fd != -1) close(out_fd);
 }
 
-void non_subshell_handler(char line[], char *lwd, char *pwd){
+//runs one pipeline: stages separated by '|', each a command or a subshell, including just one single command
+void pipeline_handler(char line[], char *lwd, char *pwd){
     char *args[MAX_ARGS];
     int argsc;
-    char *args_b[MAX_ARGS];
-    int argsc_b = 0;
-    parse_command(line, args, &argsc);
-    for(int i = 0; i < argsc; i++){
-        if((strcmp(args[i],";") == 0) || (i == argsc - 1)){
-            if(i == argsc - 1) args_b[argsc_b++] = args[i];
-            args_b[argsc_b] = NULL;
-            if(argsc_b != 0) single_command_handler(args_b, argsc_b, lwd, pwd);
-            argsc_b = 0;
-        }else{
-            args_b[argsc_b++] = args[i];
+
+    //no brackets: the original path, which keeps cd and exit in this process
+    if(!is_subshell(line)){
+        parse_command(line, args, &argsc);
+        if(argsc != 0) single_command_handler(args, argsc, lwd, pwd);
+        return;
+    }
+
+    //cut the line into stages at each '|' that is not inside brackets
+    char *stages[MAX_ARGS];
+    int stagec = 0;
+    char *s = line;
+    while(stagec < MAX_ARGS){
+        char *bar = find_top_level(s, '|');
+        stages[stagec++] = s;
+        if(bar == NULL) break;
+        *bar = '\0';
+        s = bar + 1;
+    }
+
+    int pre_read = -1;
+    int childcnt = 0;
+    for(int i = 0; i < stagec; i++){
+        bool is_last;
+        is_last = (i = stagec - 1);
+        int fd[2] = {-1, -1};
+        if(!is_last){
+            if(pipe(fd) < 0){
+                printf("pipe creation failed\n");
+                exit(1);
+            }
         }
+        char *stage = skip_spaces(stages[i]);
+        // a piped subshell must start with '('
+        // input/output redirection of the whole subshell must be attached at the end
+        if(*stage == '('){
+            subshell_stage(stage, lwd, pwd, pre_read, fd[1], fd[0], &childcnt);
+        }
+        else{
+            if(!is_subshell(stage)) parse_command(stage, args, &argsc);
+            //invalid subshell or an empty stage
+            if(is_subshell(stage) || argsc == 0){
+                printf("s3: syntax error in pipe\n");
+                if(pre_read != -1) close(pre_read);
+                if(fd[0] != -1) close(fd[0]);
+                if(fd[1] != -1) close(fd[1]);
+                break;
+            }
+            single_stage_command(args, argsc, lwd, pwd, pre_read, fd[1], fd[0], &childcnt);
+        }
+        pre_read = fd[0];
+    }
+
+    //reap all children together
+    for(int i = 0; i < childcnt; i++){
+        reap();
     }
 }
 
 void shell_handler(char line[], char *lwd, char *pwd){
-    if(is_subshell(line)){
-        subshell_handler(line, lwd, pwd);
-    }else{
-        non_subshell_handler(line, lwd, pwd);
+    //refuse the whole line if a quote or bracket is left open
+    if(!syntax_ok(line)) return;
+    //run each ';' separated top-level part in order
+    char *s = line;
+    while(true){
+        char *semi = find_top_level(s, ';');
+        if(semi != NULL) *semi = '\0';
+        pipeline_handler(s, lwd, pwd);
+        if(semi == NULL) break;
+        s = semi + 1;
     }
 }
 
