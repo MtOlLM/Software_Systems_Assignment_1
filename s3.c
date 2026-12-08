@@ -270,48 +270,6 @@ void single_stage_command(char *args[], int argsc, char *lwd, char *pwd,int in_f
 }
 
 
-void single_command_handler(char *args[], int argsc, char *lwd, char *pwd){
-    //current and previous command
-    char *cmd[MAX_ARGS];
-    int cmdc = 0;
-    int pre_read = -1;
-    int childcnt = 0;
-    for (int i = 0; i <= argsc; i++){
-        bool is_last = (i == argsc);
-        bool is_pipe = !is_last && (strcmp("|", args[i]) == 0);
-        if(!is_last && !is_pipe){
-            cmd[cmdc++] = args[i];
-            continue;
-        }
-        
-        if(cmdc == 0){
-            printf("pipe input/output does not exist\n");
-            if(pre_read != -1) close(pre_read);
-            break;
-        }
-
-        cmd[cmdc] = NULL;
-
-        int fd[2] = {-1, -1};
-
-        if(!is_last){
-            if(pipe(fd) < 0){
-                printf("pipe creation failed\n");
-                exit(1);
-            }   
-        }
-
-        single_stage_command(cmd, cmdc, lwd, pwd, pre_read, fd[1], fd[0], &childcnt);
-        pre_read = fd[0];
-        cmdc = 0;
-    }
-
-    //reap all child together
-    for(int i = 0; i < childcnt; i++){
-        reap();
-    }
-}
-
 //check that every quote is closed and every bracket outside quotes is matched
 bool syntax_ok(char line[]){
     char quote = '\0';     //the quote character we are inside
@@ -414,12 +372,8 @@ void pipeline_handler(char line[], char *lwd, char *pwd){
     char *args[MAX_ARGS];
     int argsc;
 
-    //no brackets: the original path, which keeps cd and exit in this process
-    if(!is_subshell(line)){
-        parse_command(line, args, &argsc);
-        if(argsc != 0) single_command_handler(args, argsc, lwd, pwd);
-        return;
-    }
+    //nothing to run on an empty line
+    if(*skip_spaces(line) == '\0') return;
 
     //cut the line into stages at each '|' that is not inside brackets
     char *stages[MAX_ARGS];

@@ -67,7 +67,6 @@ void run_cd(char *args[],int argsc,char *lwd, char *pwd);
 
 void pipe_redirection(int in_fd, int out_fd, int unused_fd);
 void single_stage_command(char *args[], int argsc, char *lwd, char *pwd,int in_fd, int out_fd, int unused_fd, int *childcnt);
-void single_command_handler(char *args[], int argsc, char *lwd, char *pwd);
 
 bool syntax_ok(char line[]);
 bool is_subshell(char line[]);
