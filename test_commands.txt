@@ -1,0 +1,92 @@
+# basic ones
+whoami
+pwd
+ls
+ls -R
+cal
+cal -y
+clear
+man cat
+cat txt/phrases.txt
+uniq txt/phrases.txt
+wc txt/phrases.txt
+sort txt/phrases.txt
+grep burn txt/phrases.txt
+grep -n burn txt/phrases.txt
+cp txt/phrases.txt txt/phrases_copy.txt
+touch txt/new_file.txt ; ls txt/new_file.txt
+chmod a-w txt/phrases_copy.txt
+ls -l txt/phrases_copy.txt
+less txt/phrases.txt
+exit
+
+# redirections
+ls > txt/folder_contents.txt ; cat txt/folder_contents.txt
+ls -R > txt/folder_contents.txt ; wc -l txt/folder_contents.txt
+echo "=== Full-Year Calendar ===" > txt/calendar.txt ; cat txt/calendar.txt
+echo first > txt/o.txt ; echo second >> txt/o.txt ; cat txt/o.txt
+tac txt/phrases.txt > txt/phrases_reversed.txt ; head -3 txt/phrases_reversed.txt
+sort txt/phrases.txt > txt/phrases_sorted.txt ; head -n 5 txt/phrases.txt >> txt/phrases_sorted.txt ; wc -l txt/phrases_sorted.txt
+wc txt/phrases.txt > txt/phrases_stats.txt ; cat txt/phrases_stats.txt
+cal -y > txt/calendar.txt
+grep June < txt/calendar.txt
+tr a-z A-Z < txt/phrases.txt
+cat < txt/phrases.txt > o.txt ; wc -l o.txt
+
+# cd
+cd txt ; pwd
+cd ; pwd
+cd -
+cd txt ; cd .. ; pwd
+cd /tmp ; cd - ; pwd
+cd txt ; cd /tmp ; cd - ; pwd
+cd /nonexistent ; pwd ; cd ..
+
+# pipes
+cat txt/phrases.txt | sort > txt/phrases_sorted.txt ; head -2 txt/phrases_sorted.txt
+tr a-z A-Z < txt/phrases.txt | grep BURN | sort | wc -l
+ls | wc -l
+cat txt/phrases.txt | sort | uniq | tac | head -n 3 | wc -c
+sort < txt/phrases.txt | head -2 > o.txt ; cat o.txt
+
+# batched
+mkdir results ; cat txt/phrases.txt | sort | tac > results/rev_sort_phr.txt ; echo "Processing complete." ; head -2 results/rev_sort_phr.txt
+false ; echo after
+nosuchcmd ; echo ok
+echo a;echo b
+
+# subshells
+echo "Start" ; (cd txt ; cat phrases.txt | sort > sorted_out.txt) ; echo "Finished jajaja" ; ls txt/sorted_out.txt
+(cd txt ; cat phrases.txt) | sort | head -3
+(cd /tmp ; pwd) ; pwd
+(exit) ; echo still-here
+(echo b ; echo a) | sort
+(echo hi)
+(echo a ; echo b) > o.txt ; cat o.txt
+(echo c) >> o.txt ; (echo d) >> o.txt ; cat o.txt
+(sort) < txt/phrases.txt | head -3
+(sort < txt/phrases.txt) | wc -l
+echo z | (cat ; echo y) | sort
+
+# nested
+(echo x ; (cd / ; pwd ; (cd /tmp ; pwd)) ; pwd)
+((echo a ; echo b) | sort -r)
+(echo 1 ; (echo 2 ; (echo 3 ; (echo 4))))
+
+# globbing
+echo txt/*.txt
+ls txt/phrases_?????.txt
+echo txt/[cf]*
+echo "txt/*.txt"
+echo 'txt/*'
+echo nomatch*.c
+wc -l txt/phrases*.txt | tail -1
+cat /txt/p*s.txt > txt/o.txt ; wc -l txt/o.txt
+cd t?t ; pwd ; cd ..
+
+# quotes
+echo "a   b"
+echo 'it"s'
+echo "a ; b | c" ; echo d
+echo "("
+

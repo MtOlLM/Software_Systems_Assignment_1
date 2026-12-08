@@ -1,11 +1,24 @@
+README.md
+results
+run.sh
 s3
 s3.c
 s3.h
 s3main.c
+test_commands.txt
 txt
 
+./results:
+rev_sort_phr.txt
+
 ./txt:
+calendar.txt
 folder_contents.txt
 new_file.txt
+newtext.txt
 phrases.txt
 phrases_copy.txt
+phrases_reversed.txt
+phrases_sorted.txt
+phrases_stats.txt
+sorted_output.txt
