@@ -1,6 +1,7 @@
 # ELEC50014 Assignment 1: shell implementation
 
-### Martin Oliver Li Ma, CID:02654816
+### Martin Oliver Li Ma, CID: 02654816
+### Rupert Lam, CID: 02675126
 ---
 
 All core features required by the assignment are fully implemented.
@@ -38,4 +39,8 @@ All test commands on the assignment webpage are tested and I added a few more.
 
 All tests can be found in `test_commands.txt`. `run.sh` is a tiny little script that builds and runs the shell. The executable file is cleaned afterwards.
 
+### Individual Contribution
 
+Both of us completed the assignment independently and we compared our code to determine the structuraly cleaner code.
+
+Martin implemented all the streched features.
